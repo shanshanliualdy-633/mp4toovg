@@ -1,0 +1,42 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pyinstaller
+
+    - name: Build with PyInstaller
+      run: |
+        pyinstaller --noconfirm --onefile --windowed --name "MP4toOGVConverter" --add-data "venv/Lib/site-packages/imageio_ffmpeg/binaries/ffmpeg-win64-v4.2.2.exe;imageio_ffmpeg/binaries" converter_gui.py
+        # Note: imageio-ffmpeg helper usually handles binary detection, but for PyInstaller --onefile we often need to be careful. 
+        # Actually imageio-ffmpeg extracts the binary or finds it. 
+        # A safer generic way for imageio-ffmpeg in freeze is often just letting it download or including the binary.
+        # Let's try a simpler build first, relying on imageio-ffmpeg's ability to find the binary if we include package data.
+        # If that fails, we might need a more complex spec.
+        # For now, let's use a simpler command and rely on 'collect_all' if we were using a spec file, but here we just try standard build.
+        pyinstaller --noconfirm --onefile --windowed --name "MP4toOGVConverter" --collect-all imageio_ffmpeg converter_gui.py
+
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: MP4toOGVConverter-Windows
+        path: dist/MP4toOGVConverter.exe
